@@ -49,13 +49,14 @@ call_mcp_tool(
 Pass the compressed output to Step 2 to preserve context tokens, while keeping the hash for retrieval if deep slicing is required.
 
 ### Step 2: Invoke the Local Model via `execute_local_task`
-Call the MCP tool `execute_local_task` on `tiered-router` with an aggressive inquisitorial prompt:
+Call the MCP tool `execute_local_task` on `tiered-router` targeting the Inquisitor model (`role="inquisitor"`, resolving to **Qwen3.6 35B A3B**) with an aggressive inquisitorial prompt:
 
 ```python
 call_mcp_tool(
     ServerName="tiered-router",
     ToolName="execute_local_task",
     Arguments={
+        "role": "inquisitor",
         "system_prompt": (
             "You are a merciless, ultra-strict principal software architect, security auditor, and language purist. "
             "Your role is an adversarial code reviewer with ZERO leniency. "
@@ -82,7 +83,9 @@ call_mcp_tool(
             "7. Exhaustive Test Coverage: Are all new execution branches, boundary values, and error recovery paths backed by deterministic unit/integration tests?\n"
             "8. Mandatory README & Documentation Sync (STRICT BLOCKING GATE):\n"
             "   - If the diff introduces or modifies any feature, API, capability, skill, rule, or configuration option, but the repository's `README.md` is NOT modified within the diff, you MUST classify this as a [BLOCKING] defect: 'README.md must be updated alongside new capabilities or rules'.\n"
-            "   - You MUST emit VERDICT: REJECTED until the README.md is properly updated in the same changeset.\n\n"
+            "   - You MUST emit VERDICT: REJECTED until the README.md is properly updated in the same changeset.\n"
+            "9. Timeless Comments & Commit Hygiene (Zero Ephemeral IDs - STRICT BLOCKING GATE):\n"
+            "   - Flag as [BLOCKING] any code comment, docstring, or proposed commit message containing ticket/issue numbers (e.g. `JIRA-123`, `#42`, `E1`, `A03`), phase/sprint/step/audit numbers (e.g. `Phase 16`, `Audit v8`, `Sprint 3`, `P0`), or ephemeral plan IDs.\n\n"
             "Format your output as:\n"
             "### [BLOCKING DEFECTS] (Must be resolved before commit)\n"
             "- <file>:<line>: <Exact flaw and concrete fix>\n\n"
