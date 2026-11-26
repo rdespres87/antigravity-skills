@@ -17,8 +17,8 @@ It consumes **0 cloud tokens** and serves as an uncompromising quality gate befo
 Execute this audit:
 - **Immediately after any code implementation** (new feature, function, component).
 - **Immediately after any bug fix or regression repair**.
-- **Before running Gate 3 / Commit validation** or marking a task as completed.
-- **Before handing off** or emitting `SESSION_HANDOFF_REQUIRED`.
+- **Before running Gate A / Commit validation** or marking a task as completed.
+- **Before handing off** or updating `docs/agent/HANDOFF.md`.
 
 Do NOT bypass this step. It catches subtle edge cases, silent regressions, memory allocations, and non-idiomatic patterns before they reach the main repository history.
 
@@ -114,7 +114,7 @@ call_mcp_tool(
    - Review any `[ADVISORY]` items. Apply valuable polish if trivial.
    - Proceed to test suite validation and the next workflow stage (commit gate, user feedback).
 
-3. **Fallback Handling (If LM Studio is Unavailable):**
-   - If `execute_local_task` reports that LM Studio is offline or no model is loaded:
-     - Inform the user: *"LM Studio offline - Falling back to Cloud Inquisitor audit."*
-     - Delegate the audit prompt to a `flash` or `pro` subagent so quality is never compromised.
+3. **Strict Fail-Closed (If LM Studio is Unavailable):**
+   - If `execute_local_task` fails, times out, or returns `allow_cloud_fallback: false` (LM Studio offline / busy queue / no model loaded):
+     - **NEVER fallback silently to cloud** (`flash`, `pro`, or primary) in ANY budget state (`GREEN`, `YELLOW`, `RED`).
+     - **STOP** and invoke `ask_question` so the user explicitly chooses between retrying local execution (once LM Studio is ready) or authorizing a cloud audit subagent.

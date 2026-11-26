@@ -15,15 +15,14 @@ This skill turns the primary agent into an Orchestrator that delegates work to t
 
 ## 2. Model & Workspace Strategy
 - **Workspace:** Use `Workspace: "inherit"` so all agents share the same codebase context.
-- **Cross-Family Confrontation (Mandatory):** To eliminate cognitive blind spots and shared model biases, the Maker and the Inquisitor should belong to distinct model architectures/families:
-  - If Main Session is Claude/Argon: Maker = `pro` or `flash` (Gemini), Inquisitor = `inherit` (Claude/Argon).
-  - If Main Session is Gemini: Maker = Local LM Studio (Qwen 3.6 35B via Tier 1) or `flash`, Inquisitor = `pro` (Gemini Pro).
-  - The Inquisitor MUST ALWAYS run on a High-reasoning tier (`pro` or `inherit`).
+- **Dual Local-First & Cross-Family Confrontation:** Respect `tiered-router` (`Permanent Local-First` + `Strict Fail-Closed`, zero silent cloud fallback):
+  - **Maker**: Default to local `execute_local_task(role="maker")` (Qwen3.8 27B Splash, `<=150 LOC`/call) for implementation & unit tests; only use a cloud Maker (`pro`) for T3 architectural slices when local is insufficient and budget/user permits.
+  - **Inquisitor**: Local `execute_local_task(role="inquisitor")` (Qwen3.6 35B A3B) for diff audits; for T3 cross-family black-box review, pair local Maker with cloud `pro`/`inherit` Inquisitor (never silently fallback to cloud if LM Studio is offline — use `ask_question`).
 
 ## 3. Workflow Instructions & Security Gates
 
 ### Step 1: Initialization
-Use `view_file` to read the project's specific constraints (`AGENTS.md`, `docs/agent/RULES.md`, `docs/agent/SESSION_PROTOCOL.md`).
+Use `read_file` to read the project's specific constraints (`AGENTS.md`, `docs/agent/SESSION_STATE.md`, `docs/agent/TASKS.md`, `docs/agent/HANDOFF.md`).
 
 ### Step 2: Architecture Draft & Gate 1 (Plan Validation)
 1. Spawn the **Maker**. Prompt: "You are the Maker. Draft the architectural solution and present it as a markdown Artifact (set RequestFeedback: true). Do NOT write code yet. Read the project rules first."
@@ -71,31 +70,9 @@ Even after initial approval and passing CI, you MUST ALWAYS perform a final adve
 2. **Mandatory Test Coverage**: Add targeted unit/integration tests explicitly exercising any edge cases or failure modes identified during this final grill.
 3. Re-run CI validation (`cargo fmt --check`, `cargo clippy`, `cargo test`) to ensure everything is strictly green with zero warnings.
 
-### Step 6: Atomic Packaging, Documentation & SECURITY GATE 3 (Commit Validation)
-Once all tests pass and the final grill is complete:
-1. **Atomic Commit Slicing**: Ensure changes are sliced into small, logical, self-contained units. **Strict rule**: Never combine a bug fix with a new feature, or merge unrelated features into one commit.
-2. **Compile & CI Bisectability**: Every sliced commit must independently compile and pass CI/tests cleanly.
-3. **Pre-Commit Documentation Sync**: Verify that the project's `README.md` and related docs are updated within the relevant commit to reflect any API, flag, or architectural modification.
-4. **Mandatory Test Protocol & Implementation Report**: Present a detailed report summarizing files modified, local audit verdict (0 tokens), and comprehensive testing instructions (automated test commands + manual step-by-step validation scenarios).
-5. **Zero Autonomous Commits**: You are strictly FORBIDDEN from committing or pushing automatically.
-**CRITICAL PRE-REQUISITE:** Before triggering the `ask_question` tool, you MUST:
-1. Run `git diff` (or `git diff --cached` if files are already staged).
-2. Present the exact `diff` to the user in a markdown code block.
-3. Provide the detailed test protocol and propose the atomic commit message following conventional commits.
-You MUST then use the `ask_question` tool: "The Inquisitor approved, final post-implementation grill is complete, documentation is synced, and CI is green. Do you authorize this atomic commit?"
-Options MUST include: 
-- "(Recommended) Yes, proceed with local commit (no push)."
-- "Adjust commit message or scope."
-- "Cancel / make further changes."
+### Step 6: Atomic Packaging, Documentation & Commit Gates (Gate A / Gate B)
+Once all tests pass and the final grill is complete, apply the global Git discipline and two-stage French `ask_question` gates defined in **`idiomatic-craft` §4** (atomic & bisectable slices, synced `README.md`, zero ephemeral IDs, unified diff + test protocol before **Gate A** local commit, then **Gate B** remote push in a separate subsequent turn).
 
-### Step 7: Strict State Updates, Push Authorization & Handoff
-1. If the user authorizes the commit, execute `git commit`.
-2. **Explicit Push Consent (Dedicated Turn via `ask_question`)**: You are strictly FORBIDDEN from running `git push` autonomously or bundling it with Step 6. In a separate subsequent turn, ask using `ask_question`:
-   - Question: "Local commit recorded. Do you want to push changes to origin/main?"
-   - Options:
-     - "(Recommended) No, keep commit local (preserves CI runner quota)."
-     - "Yes, push to origin/main."
-3. **Mandatory:** Update `docs/agent/SESSION_STATE.md` and `docs/agent/TASKS.md`.
-4. **Mandatory:** Write `docs/agent/HANDOFF.md` containing the next logical action.
-5. Emit the `SESSION_HANDOFF_REQUIRED` signal in your final message to the user.
-5. **Phase Boundary Decision (Context Management):** Remind the user to run `/compact` to purge conversational overhead for the next phase, or `/clear` if switching to an unrelated feature branch.
+### Step 7: State Updates & Mandatory Phase Boundary
+1. Update `docs/agent/SESSION_STATE.md`, `docs/agent/TASKS.md`, and `docs/agent/HANDOFF.md` with the next logical action.
+2. **Mandatory Phase Boundary (`efficiency-router` §4):** **STOP** before starting the next batch/milestone and prompt the user to run `/compact` (same branch/project) or `/clear` (switching task).
