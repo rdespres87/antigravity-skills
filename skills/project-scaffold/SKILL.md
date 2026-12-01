@@ -58,7 +58,8 @@ Before working on the codebase, review the domain-specific documentation:
 
 - **Language Mandate**: 100% English repository (code, comments, tests, commit messages, and docs).
 - **Core Safety & Isolation**: <e.g. #![forbid(unsafe_code)] or #![no_std]>.
-- **Domain Invariants**: <e.g. zero heap allocations on real-time threads, lock-free queues, strict bounds>.
+- **Domain Invariants**: <e.g. zero heap allocations on real-time threads, lock-free queues, strict bounds, zero sync FS I/O on UI threads>.
+- **Sizing & Quality Gates**: Soft target `<= 700` LOC per source file (`[ADVISORY]` above `700`, `< 1,000` LOC hard ceiling / `[BLOCKING]` at `>= 1,000`), structs `<= 18` fields (`<= 5` booleans), zero `#[allow(clippy::too_many_arguments|too_many_lines)]`, core line coverage `>= 85%`, `deny.toml` policy, and 40-char SHA-pinned GitHub Actions.
 ```
 
 ---
@@ -189,7 +190,7 @@ pnpm-lock.yaml
    git init
    ```
 4. **Run Native Validation**:
-   Ensure `cargo check` / `cargo test` runs cleanly.
+   Ensure `cargo check` / `cargo test` runs cleanly. If CI workflows are initialized, include `deny.toml` and pin all GitHub Actions `uses:` references to 40-char commit SHAs.
 5. **Initial Commit Gate (via `ask_question`)**:
    Display the scaffolding diff and prompt the user via the interactive dialog:
    - Message: `chore(scaffold): initialize project architecture and agent tracking state`
