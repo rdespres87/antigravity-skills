@@ -178,6 +178,18 @@ pnpm-lock.yaml
 
 ---
 
+### File 7: `clippy.toml` (Rust Projects)
+Enforces mechanical Clippy thresholds for function arity, function length, and test-only panic/unwrap ergonomics:
+```toml
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+too-many-arguments-threshold = 6
+too-many-lines-threshold = 100
+```
+
+---
+
 ## 3. Execution Procedure
 
 1. **Scaffold Directory Structure**:
