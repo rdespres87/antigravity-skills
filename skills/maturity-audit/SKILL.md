@@ -1,7 +1,7 @@
 ---
 name: maturity-audit
 description: >-
-  Standardized zero-prompt project maturity audit. Triggers automatically on any maturity-audit request ("lance un audit de maturité", "maturity audit", "audit complet"). Synthesizes Rraw and RomuEq criteria across 12 universal axes (including dedicated performance & bottlenecks) plus 3 conditional domain packs, with quantitative thresholds, local Inquisitor review, and a scored evidence-backed report.
+  Standardized zero-prompt project maturity audit. Triggers automatically on any maturity-audit request ("lance un audit de maturité", "maturity audit", "audit complet"). Synthesizes Rraw and RomuEq criteria across 13 universal axes (including performance & bottlenecks and security & cybersecurity) plus 4 conditional domain packs, with quantitative thresholds, local Inquisitor review, and a scored evidence-backed report.
 ---
 
 # Maturity Audit — Antigravity Skill
@@ -10,11 +10,11 @@ description: >-
 
 Activate **immediately** when the user requests a project maturity audit (e.g., *"lance un audit de maturité"*, *"maturity audit"*, *"audit complet"*, *"audit du projet"*).
 
-No further criteria, scope, or axis selection is required from the user. This skill auto-activates all **12 universal axes** and conditionally activates **domain packs (A/B/C)** based on detected workspace crates and features.
+No further criteria, scope, or axis selection is required from the user. This skill auto-activates all **13 universal axes** and conditionally activates **domain packs (A/B/C/D)** based on detected workspace crates and features.
 
 ---
 
-## 2. Universal Evaluation Axes (12 Mandatory)
+## 2. Universal Evaluation Axes (13 Mandatory)
 
 | # | Axis | Quantitative Thresholds | Anti-Patterns to Hunt |
 |---|------|-------------------------|-----------------------|
@@ -27,9 +27,10 @@ No further criteria, scope, or axis selection is required from the user. This sk
 | 7 | **Concurrency, Threading & Cancellation** | Non-blocking UI/hot-paths; MPSC / lock-free channels; epoch cancellation; cooperative `AtomicBool` abort; 0 data races; bounded queues | `Mutex` held across `await`/I/O; unbounded `Vec` as queue; missing cancellation token; blocking `recv()` on UI thread |
 | 8 | **Persistence & Data Integrity** | Atomic writes (`.tmp` + `fsync` + `rename`); debounced saves; schema versioning / checksums (e.g. CRC32); clear source-of-truth precedence; bounded TOCTOU-safe reads (<=16 MiB); bounded LRU caches | Direct `write_all` without atomic rename/fsync; unbounded cache; missing schema migration; sidecar precedence conflicts |
 | 9 | **Internationalization (i18n)** | Zero-alloc catalogs; **0** hardcoded UI strings; **0** `if lang == Fr` branches; templated `t_fmt`; non-English strings absent from domain crates; bundle-safe `.app` resource paths | Hardcoded strings in UI or domain crates; `match lang { Fr => ..., En => ... }`; CWD-relative paths failing inside `.app` bundles |
-| 10 | **CI/CD, Security & Governance** | Multi-OS CI (Linux/macOS/Windows) + release workflows; security/audit + nightly workflows; ADRs present; synced `README.md` & `docs/agent/{SESSION_STATE,TASKS,HANDOFF}.md` | Single-OS CI; no `cargo audit`/security workflow; stale README; missing ADRs or out-of-sync agent tracking docs |
+| 10 | **CI/CD & Governance** | Multi-OS CI (Linux/macOS/Windows) + release workflows; nightly workflows; ADRs present; synced `README.md` & `docs/agent/{SESSION_STATE,TASKS,HANDOFF}.md` | Single-OS CI; stale README; missing ADRs or out-of-sync agent tracking docs |
 | 11 | **Comment & Commit Hygiene (Timeless Codebase)** | **0** ticket/issue numbers (`JIRA-123`, `#42`, `E1`, `A03`, `T-12`); **0** phase/sprint/step/audit numbers (`Phase 16`, `Audit v8`, `Sprint 3`, `P0`) in code comments, docstrings, or Git commit messages | `// Fix for JIRA-456` or `// Phase 3 workaround`; commit messages referencing audit versions, ticket IDs, or step numbers |
 | 12 | **Performance, Allocations & Bottlenecks** | **0** unintended $O(N^2)$ loops or repeated linear scans on hot paths; **0** redundant hot-path `.clone()` / intermediate `Vec` copies (prefer slices, `Arc<[T]>`, `Vec::with_capacity`); **0** sync I/O stalls on hot/UI threads; dirty-flag / memoization caching for expensive recomputations; bounded memory/LRU ceilings; `Criterion` or native benchmarks covering critical paths with explicit latency/throughput budgets | `Vec::contains`/linear scan inside render or inner loops; per-frame full recomputation without dirty flags; un-sized `Vec::new()` growth in tight loops; missing benchmarks on core algorithms; unbounded caches causing memory bloat |
+| 13 | **Security & Cybersecurity** | Execute `security-audit` domains S1–S6: **0** critical/high CVEs (`cargo audit`); `cargo deny check` clean; **0** hardcoded secrets or log/error PII leaks; `checked_*`/`saturating_*` on parser offsets/sizes & bounded decompression; `canonicalize` + prefix confinement (or `cap-std`) + TOCTOU-safe opens; 100% `// SAFETY:` on `unsafe`/FFI; GitHub Actions pinned by 40-char SHA | Floating `@v4` actions; hardcoded tokens/keys; unchecked integer arithmetic in parsers; path traversal; undocumented `unsafe`; `pull_request_target` PR checkout |
 
 ---
 
@@ -69,6 +70,14 @@ Activate every pack matching crates or features detected in the workspace.
 | Modality | Modal / tool mutual exclusion enforced; no overlapping modals |
 | Headless tests | UI simulation tests (no display required) covering key tool transitions |
 
+### Pack D — Network, Web, Auth & Crypto
+
+| Check | Threshold / Rule |
+|-------|------------------|
+| TLS & Network | TLS 1.2+/1.3 strict; **0** `danger_accept_invalid_certs`; explicit connect/read/write timeouts; SSRF IP-range checks |
+| Auth & Sessions | JWT `exp`/`iss`/`aud` + pinned `alg`; **0** `CORS: *` with credentials; `argon2id`/`bcrypt`; constant-time compare (`subtle`) |
+| Injections & Crypto | Parameterized SQL (**0** `format!` SQL); **0** `sh -c` with user input; `OsRng` CSPRNG; `AES-GCM`/`ChaCha20-Poly1305` (**0** MD5/SHA-1/ECB) |
+
 ---
 
 ## 4. Execution Methodology (Zero-Cloud-Waste Dual-Pass)
@@ -100,18 +109,25 @@ cargo fmt --check
 cargo test --workspace
 cargo llvm-cov --workspace --summary-only 2>/dev/null || echo "llvm-cov not installed"
 gh run list --limit 5 --json conclusion,displayTitle 2>/dev/null || echo "gh unavailable"
+
+# Security & Supply Chain (Axis 13 / security-audit)
+cargo audit 2>/dev/null || echo "cargo-audit unavailable"
+cargo deny check 2>/dev/null || echo "cargo-deny unavailable"
+grep -rnE 'danger_accept_invalid_certs|Command::new\("sh"\)|sh -c' crates src 2>/dev/null
+grep -rnE 'uses:\s+\S+@v[0-9]+' .github/workflows 2>/dev/null
 ```
 
 Adapt commands for non-Rust repositories (`tsc --noEmit`, `eslint`, `pytest`, `ruff`, etc.).
 
 ### Step 2 — Local Inquisitor Pass (0 cloud tokens)
 
-Invoke `execute_local_task(role="inquisitor")` on the hottest files (top files by LOC, `unsafe` blocks, audio callbacks, persistence modules, state structs) to hunt for:
+Invoke `execute_local_task(role="inquisitor")` on the hottest files (top files by LOC, `unsafe` blocks, audio callbacks, persistence modules, state structs, parsers, FS/network/auth handlers) to hunt for:
 - Split-brain / duplicated domain logic
 - Performance bottlenecks ($O(N^2)$ loops, hot-path `.clone()`/allocations, redundant per-frame recomputation, blocking I/O)
 - Concurrency bugs (lock ordering, missing cancellation, data races)
 - State leaks (ephemeral UI fields serialized to disk)
-- Domain-pack violations (A/B/C)
+- Security & CWE defects (unchecked parser math, path traversal, TOCTOU, secret leaks, FFI invariants, TLS/auth/crypto flaws)
+- Domain-pack violations (A/B/C/D)
 
 ### Step 3 — Baseline Comparison
 
@@ -133,6 +149,7 @@ Generate a structured Markdown artifact (and save to `docs/` if requested by the
 | Tests (pass / fail / ignored) | N / N / N |
 | Linter (`clippy -D warnings`) | Pass / Fail (N warnings) |
 | Coverage (core / critical) | N% / N% |
+| Security (`cargo audit` CVEs / Secrets / `unsafe`) | N / N / N |
 | CI last run | Pass / Fail |
 
 ### 5.2 Multi-Axis Scorecard (`/10`)
@@ -144,7 +161,8 @@ Generate a structured Markdown artifact (and save to `docs/` if requested by the
 | ... | ... | ... | ... | ... |
 | 11 – Comment & Commit Hygiene | /10 | /10 | ± | ... |
 | 12 – Performance & Bottlenecks | /10 | /10 | ± | ... |
-| Pack A/B/C (if active) | /10 | /10 | ± | ... |
+| 13 – Security & Cybersecurity | /10 | /10 | ± | ... |
+| Pack A/B/C/D (if active) | /10 | /10 | ± | ... |
 | **Composite** | **/10** | **/10** | **±** | |
 
 ### 5.3 Per-Crate Metrics & Architecture Diagram
@@ -155,7 +173,7 @@ Generate a structured Markdown artifact (and save to `docs/` if requested by the
 ### 5.4 Evidence-Backed Findings
 
 Every finding MUST include clickable `file:line` links, exact counts/snippets, and the violated axis, triaged into:
-- **P0** — Blocking, CI-breaking, real-time violation, safety/data-loss
+- **P0** — Blocking, CI-breaking, real-time violation, safety/data-loss, exploitable security vulnerability / exposed secret
 - **P1** — State modeling, monoliths, UX stalls, i18n/persistence gaps
 - **P2** — Performance, maintainability, polish, hygiene
 
